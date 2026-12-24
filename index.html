@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kanvas">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<title>Kanvas</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,.10); --wash: rgba(11,11,11,.06);
+  --up: #00a888; --down: #dc3c3d; --ma50: #257de0;
+  --up-text: #006c10; --down-text: #b92b2c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.10); --wash: rgba(255,255,255,.08);
+    --up: #00a888; --down: #eb6263; --ma50: #338ced;
+    --up-text: #53c556; --down-text: #f08a8a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,.10); --wash: rgba(255,255,255,.08);
+  --up: #00a888; --down: #eb6263; --ma50: #338ced;
+  --up-text: #53c556; --down-text: #f08a8a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex; flex-direction: column; gap: 12px; min-height: 100vh; min-height: 100dvh;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  -webkit-text-size-adjust: 100%;
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+h1 { font-size: 15px; font-weight: 600; margin: 0; }
+#price { font-size: 30px; font-weight: 600; line-height: 1.15; }
+#chg { font-weight: 600; }
+.up { color: var(--up-text); } .down { color: var(--down-text); }
+.muted { color: var(--ink-2); }
+#status { margin-left: auto; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+#status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--ink-2); }
+#status.live::before { background: var(--up); border-color: var(--up); }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.group { display: flex; flex-wrap: wrap; gap: 2px; }
+button {
+  font: inherit; color: var(--ink-2); background: transparent; border: 0; border-radius: 6px;
+  padding: 6px 10px; min-height: 32px; cursor: pointer;
+}
+button:hover { background: var(--wash); color: var(--ink); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--ma50); outline-offset: 2px; }
+canvas:focus-visible { outline: 1px solid var(--axis); outline-offset: -1px; }
+#card {
+  position: relative; flex: 1 1 auto; min-height: max(440px, 62vh); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
+}
+#readout { flex: none; display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 10px 12px 6px; min-height: 54px; font-variant-numeric: tabular-nums; }
+#readout b { font-weight: 600; }
+.key { display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--ma50); vertical-align: middle; margin-right: 5px; }
+.key.dash { border-top: 2px dashed var(--ink-2); }
+#wrap { position: relative; flex: 1 1 auto; min-height: 300px; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: crosshair; transition: opacity .15s; }
+canvas.busy { opacity: .4; }
+#latest { border: 1px solid var(--axis); color: var(--ink); padding-block: 5px; }
+#msg { padding: 10px 12px; border: 1px solid var(--border); border-left: 4px solid var(--down); border-radius: 6px; background: var(--surface); }
+#tableBox { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: auto; max-height: 340px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 6px 12px; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th { position: sticky; top: 0; background: var(--surface); color: var(--ink-2); font-weight: 500; }
+th:first-child, td:first-child { text-align: left; }
+footer { color: var(--ink-2); font-size: 12px; }
+#plan { flex: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+#plan h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
+#plan h3 { font-size: 13px; font-weight: 500; color: var(--ink-2); margin: 0 0 2px; }
+#plan p { margin: 4px 0 0; max-width: 62ch; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 20px 28px; }
+.big { font-size: 20px; font-weight: 600; line-height: 1.25; }
+#plan #pMix { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--grid); max-width: none; }
+#calc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 6px 0 8px; }
+#calc label { color: var(--ink-2); font-size: 12px; }
+#calc input { display: block; width: 100%; margin-top: 2px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 8px; min-height: 34px; }
+details { margin-top: 14px; } summary { cursor: pointer; color: var(--ink-2); padding: 4px 0; }
+details table { width: auto; margin: 8px 0; } details .scroll { overflow-x: auto; }
+/* layar sentuh: tombol besar, satu baris interval yang bisa digeser, input 16px supaya Safari tidak zoom sendiri */
+@media (pointer: coarse) {
+  button { min-height: 44px; padding-inline: 12px; }
+  .bar { gap: 6px 8px; }
+  #ivs, #tools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #ivs::-webkit-scrollbar, #tools::-webkit-scrollbar { display: none; }
+  #ivs { flex: 1 0 100%; max-width: 100%; }
+  #tools { flex: 1 1 0; min-width: 0; }
+  #ivs button, #tools button { flex: none; }
+  #zoom { flex: none; flex-wrap: nowrap; border: 1px solid var(--axis); border-radius: 8px; }
+  #zoom button { min-width: 44px; font-size: 18px; color: var(--ink); }
+  #calc input { font-size: 16px; min-height: 44px; }
+  summary { padding: 12px 0; }
+}
+@media (pointer: coarse) and (max-height: 500px) { #card { min-height: 300px; } #wrap { min-height: 200px; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bitcoin <span class="muted">BTC/USDT</span></h1>
+  <span id="price">…</span>
+  <span><span id="chg"></span> <span class="muted">24 jam</span></span>
+  <span class="muted" id="hl"></span>
+  <span id="status" role="status">Menghubungkan…</span>
+</header>
+
+<div class="bar">
+  <div class="group" id="ivs" role="group" aria-label="Interval candle"></div>
+  <div class="group" id="tools" role="group" aria-label="Tampilan">
+    <button id="bMa" aria-pressed="true">MA</button>
+    <button id="bReg" aria-pressed="true" title="Warna latar: harga di atas atau di bawah rata-rata 50 minggu">Bull/Bear</button>
+    <button id="bLog" aria-pressed="false" title="Skala logaritmik">Log</button>
+    <button id="bPlan" aria-pressed="true">Panduan</button>
+    <button id="bTable" aria-pressed="false">Tabel</button>
+    <button id="bTheme">Ganti tema</button>
+  </div>
+  <div class="group" id="zoom" role="group" aria-label="Zoom">
+    <button id="bOut" aria-label="Perkecil chart">−</button>
+    <button id="bIn" aria-label="Perbesar chart">+</button>
+  </div>
+  <button id="latest" hidden>Ke terbaru</button>
+</div>
+
+<div id="msg" role="alert" hidden></div>
+
+<div id="card">
+  <div id="readout"></div>
+  <div id="wrap">
+    <canvas id="cv" tabindex="0" role="img" aria-label="Chart candlestick Bitcoin. Panah kiri dan kanan memilih candle, plus dan minus untuk zoom. Data juga tersedia lewat tombol Tabel."></canvas>
+  </div>
+</div>
+
+<section id="plan" aria-label="Panduan keputusan">
+  <h2>Panduan keputusan</h2>
+  <div class="cols">
+    <div>
+      <h3>Aturan tren (rata-rata 50 minggu)</h3>
+      <div class="big" id="pTrend">Memuat…</div>
+      <p id="pTrendTxt" class="muted"></p>
+    </div>
+    <div>
+      <h3>Harga yang mengubah tren</h3>
+      <div class="big" id="pFlip">…</div>
+      <p id="pFlipTxt" class="muted"></p>
+    </div>
+    <div>
+      <h3>Jarak dari rata-rata 200 minggu</h3>
+      <div class="big" id="pVal">…</div>
+      <p id="pValTxt" class="muted"></p>
+    </div>
+    <div>
+      <h3>Berapa banyak? (hitung dari batas rugi)</h3>
+      <div id="calc">
+        <label>Modal<input id="cCap" type="number" min="0" step="any" inputmode="decimal" placeholder="mis. 10000000"></label>
+        <label>Rugi maksimal (% modal)<input id="cRisk" type="number" min="0" max="100" step="any" inputmode="decimal" placeholder="mis. 1"></label>
+        <label>Harga beli (USDT)<input id="cIn" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label>Harga batas keluar (USDT)<input id="cOut" type="number" min="0" step="any" inputmode="decimal"></label>
+      </div>
+      <div id="cRes" aria-live="polite" class="muted"></div>
+    </div>
+  </div>
+  <p id="pMix"></p>
+  <details>
+    <summary>Seberapa bisa dipercaya aturan ini?</summary>
+    <p>Uji aturan 50 minggu dibanding terus memegang, biaya 0,3% per transaksi:</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Periode</th><th>Hasil aturan</th><th>Hasil pegang</th><th>Turun terdalam aturan</th><th>Turun terdalam pegang</th></tr></thead>
+      <tbody>
+        <tr><td>Nov 2015 – Des 2020</td><td>74x</td><td>110x</td><td>−68%</td><td>−82%</td></tr>
+        <tr><td>Jan 2021 – Des 2026</td><td>2,28x</td><td>1,26x</td><td>−56%</td><td>−77%</td></tr>
+      </tbody>
+    </table></div>
+    <p>Aturan tren lebih berguna untuk mengurangi penurunan daripada menambah hasil, dan sering memberi sinyal palsu saat harga dekat garis.</p>
+    <p>Harga di bawah rata-rata 200 minggu baru terjadi dalam tiga periode sejak 2018. Setelah 2020 dan 2022–2023, harga lebih tinggi setahun kemudian. Periode 2026 belum genap setahun, dan pembelian pertengahan tahun masih rugi lebih dari 20%.</p>
+    <p>RSI mingguan sengaja tidak dipakai: di riwayat Bitcoin, angka "jenuh beli" tidak menjadi tanda jual yang baik.</p>
+    <p>Angka uji ini tetap (data Yahoo Finance, dihitung 24 Des 2026), tidak ikut berubah. Hasil masa lalu tidak menjamin hasil berikutnya.</p>
+  </details>
+</section>
+
+<div id="tableBox" hidden>
+  <table>
+    <thead><tr><th>Waktu buka</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Perubahan</th><th>Volume (BTC)</th></tr></thead>
+    <tbody id="tb"></tbody>
+  </table>
+</div>
+
+<footer><span id="note"></span> <span id="regNote">Latar Bull/Bear: penutupan minggu terakhir di atas atau di bawah rata-rata 50 minggu, berlaku mulai minggu berikutnya.</span> Sumber: data pasar publik Binance.</footer>
+
+<script>
+'use strict';
+const REST = 'https://data-api.binance.vision/api/v3';
+const WSS = 'wss://data-stream.binance.vision/stream?streams=';
+const SYM = 'BTCUSDT';
+const PAGE = 1000;
+const IVS = [['1m', '1 mnt'], ['5m', '5 mnt'], ['15m', '15 mnt'], ['1h', '1 jam'], ['4h', '4 jam'], ['1d', '1 hari'], ['1w', '1 minggu'], ['1M', '1 bulan']];
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const WIB = 7 * 3600e3;
+const $ = (id) => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+
+const ingat = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* mode privat */ } },
+};
+let iv = IVS.some((x) => x[0] === ingat.get('iv')) ? ingat.get('iv') : '1d'; // interval yang dipilih
+let shown = '1d';       // interval dari data yang sedang tampil
+let data = [];          // {t,T,o,h,l,c,v} urut waktu
+let ma50 = [], ma200 = [];
+let view = { end: 0, n: 120 };
+let hover = null;       // {i, y}
+let gen = 0, busy = false, olderBusy = false, exhausted = false;
+let showMa = true, logScale = false, showTable = false;
+let W = 0, H = 0;
+
+/* ---------- format ---------- */
+const nf2 = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const nf1 = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
+const nfC = new Intl.NumberFormat('id-ID', { notation: 'compact', maximumFractionDigits: 1 });
+const pct = (x) => (x >= 0 ? '▲ +' : '▼ −') + nf2.format(Math.abs(x)) + '%';
+const cls = (x) => (x >= 0 ? 'up' : 'down');
+const satuan = () => ({ '1h': 'jam', '1d': 'hari', '1w': 'minggu', '1M': 'bulan' })[shown] || 'candle';
+const isDaily = () => shown === '1d' || shown === '1w' || shown === '1M';
+const p2 = (n) => String(n).padStart(2, '0');
+// Interval harian ke atas memakai tanggal UTC; intraday memakai WIB.
+const local = (t) => new Date(isDaily() ? t : t + WIB);
+function fmtTime(t) {
+  const d = local(t);
+  if (shown === '1M') return `${BULAN[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  const s = `${d.getUTCDate()} ${BULAN[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  return isDaily() ? s : `${s} ${p2(d.getUTCHours())}.${p2(d.getUTCMinutes())} WIB`;
+}
+function el(tag, text, c) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (c) e.className = c; return e; }
+
+/* ---------- data ---------- */
+const fromRest = (k) => ({ t: k[0], T: k[6], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] });
+async function getJson(path) {
+  const r = await fetch(REST + path, { signal: AbortSignal.timeout(20000), cache: 'no-store' });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+const klines = async (i, extra = '') => (await getJson(`/klines?symbol=${SYM}&interval=${i}&limit=${PAGE}${extra}`)).map(fromRest);
+
+function sma(n) {
+  const out = new Array(data.length).fill(null); let s = 0;
+  for (let i = 0; i < data.length; i++) {
+    s += data[i].c; if (i >= n) s -= data[i - n].c;
+    if (i >= n - 1) out[i] = s / n;
+  }
+  return out;
+}
+function changed() { ma50 = sma(50); ma200 = sma(200); renderTable(); draw(); }
+
+function resetView() {
+  view.n = Math.min(Math.max(40, Math.round(plotW() / 9)), Math.max(40, data.length));
+  view.end = data.length + Math.max(2, view.n * 0.04);
+}
+const atLatest = () => view.end >= data.length;
+
+function merge(k) {
+  const last = data[data.length - 1];
+  if (k.t > last.t) { const follow = atLatest(); data.push(k); if (follow) view.end++; return; }
+  for (let i = data.length - 1; i >= 0 && data[i].t >= k.t; i--) if (data[i].t === k.t) { data[i] = k; return; }
+}
+
+/* ---------- tren bull/bear dari MA 50 minggu ---------- */
+let showReg = true;
+let regime = [];        // {t, bull}: tren berlaku mulai t sampai entri berikutnya
+let weekEnd = 0, regBusy = false, weekly = null, lastPrice = null;
+async function loadRegime() {
+  if (regBusy) return;
+  regBusy = true;
+  try {
+    const w = await klines('1w');
+    const running = w.pop(); // minggu berjalan belum tutup, jadi tidak dipakai
+    const closes = w.map((k) => k.c), avg = (n) => closes.length < n ? null : closes.slice(-n).reduce((x, y) => x + y, 0) / n;
+    const out = []; let s = 0;
+    for (let i = 0; i < w.length; i++) {
+      s += w[i].c; if (i >= 50) s -= w[i - 50].c;
+      if (i < 49) continue;
+      const bull = w[i].c > s / 50;
+      if (!out.length || out[out.length - 1].bull !== bull) out.push({ t: w[i].T + 1, bull });
+    }
+    regime = out; weekEnd = running.T; regBusy = false;
+    // Penutupan minggu ini ikut masuk rata-rata, jadi batasnya adalah rata-rata 49 penutupan sebelumnya.
+    weekly = { close: closes[closes.length - 1], m50: avg(50), m200: avg(200), flip: avg(49), weekStart: running.t };
+    if (lastPrice == null) lastPrice = running.c;
+    draw(); renderPlan();
+  } catch (e) { setTimeout(() => { regBusy = false; loadRegime(); }, 10000); }
+}
+function regimeAt(t) {
+  for (let i = regime.length - 1; i >= 0; i--) if (regime[i].t <= t) return regime[i];
+  return null;
+}
+// Posisi waktu t dalam satuan candle (pecahan bila jatuh di tengah candle, misalnya bulanan).
+function indexAt(t) {
+  let lo = 0, hi = data.length - 1;
+  if (t <= data[0].t) return 0;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (data[m].t <= t) lo = m; else hi = m - 1; }
+  return lo + Math.min(1, (t - data[lo].t) / (data[lo].T + 1 - data[lo].t));
+}
+
+/* ---------- panduan keputusan ---------- */
+const ZONA = [
+  [0, 'Di bawah rata-rata', 'Harga lebih rendah dari rata-rata sekitar 4 tahun terakhir.'],
+  [0.5, 'Dekat rata-rata', 'Harga 0–50% di atas rata-rata sekitar 4 tahun terakhir.'],
+  [1.5, 'Tinggi', 'Harga 50–150% di atas rata-rata sekitar 4 tahun terakhir.'],
+  [Infinity, 'Sangat tinggi', 'Harga lebih dari 150% di atas rata-rata. Risiko turun besar pernah tinggi di zona ini.'],
+];
+// Murni menghitung status aturan; tidak menyimpulkan apa yang harus dilakukan pengguna.
+function planState(w, reg, price) {
+  const bull = reg.bull, fresh = reg.t === w.weekStart, d50 = w.close / w.m50 - 1, d200 = w.m200 ? price / w.m200 - 1 : null;
+  const zone = d200 == null ? null : ZONA.findIndex((z) => d200 < z[0]);
+  const rule = bull ? (fresh ? 'Aturan masuk' : 'Tetap pegang') : (fresh ? 'Aturan keluar' : 'Menunggu di luar');
+  let mix;
+  if (zone == null) mix = '';
+  else if (!bull && zone === 0) mix = 'Kedua ukuran sedang berbeda arah. Aturan tren masih menunggu, sedangkan harga sudah di bawah rata-rata jangka panjang. Pengikut tren menunggu harga kembali ke atas garis; pencicil jangka panjang melihat harga rendah, tetapi harus siap kalau harga turun lagi.';
+  else if (bull && zone === 3) mix = 'Kedua ukuran sedang berbeda arah. Aturan tren masih memegang, sedangkan harga sudah sangat jauh di atas rata-rata jangka panjang. Tentukan batas keluar sejak sekarang.';
+  else if (bull) mix = 'Aturan tren sedang memegang, dan harga belum sangat jauh dari rata-rata jangka panjang.';
+  else mix = 'Aturan tren sedang menunggu, dan harga juga belum di bawah rata-rata jangka panjang.';
+  return { bull, rule, near: Math.abs(d50) < 0.05, d50, d200, zone, mix, toFlip: w.flip / price - 1 };
+}
+const signed = (x) => (x >= 0 ? '+' : '−') + nf1.format(Math.abs(x * 100)) + '%';
+function tglUtc(t) { const d = new Date(t); return `${d.getUTCDate()} ${BULAN[d.getUTCMonth()]} ${d.getUTCFullYear()}`; }
+function renderPlan() {
+  if (!weekly || !regime.length || lastPrice == null) return;
+  const r = regime[regime.length - 1], s = planState(weekly, r, lastPrice);
+  $('pTrend').textContent = s.rule;
+  $('pTrendTxt').textContent = `${s.bull ? '▲ Bull' : '▼ Bear'} sejak ${tglUtc(r.t)}. Minggu terakhir ditutup di ${nf0.format(weekly.close)}, rata-ratanya saat itu ${nf0.format(weekly.m50)} (${signed(s.d50)}).`
+    + (s.near ? ' Harga dekat garis, jadi rawan sinyal palsu.' : '');
+  $('pFlip').textContent = nf0.format(weekly.flip) + ' USDT';
+  $('pFlipTxt').textContent = `Tren jadi ${s.bull ? 'Bear kalau minggu ini ditutup di bawah atau tepat di' : 'Bull kalau minggu ini ditutup di atas'} harga ini (${signed(s.toFlip)} dari harga sekarang). Minggu tutup Senin pukul 07.00 WIB.`;
+  $('pVal').textContent = s.zone == null ? 'Belum ada' : `${signed(s.d200)} · ${ZONA[s.zone][1]}`;
+  $('pValTxt').textContent = s.zone == null ? 'Data belum cukup 200 minggu.' : `${ZONA[s.zone][2]} Rata-ratanya ${nf0.format(weekly.m200)}.`;
+  $('pMix').textContent = s.mix;
+  $('cIn').placeholder = 'mis. ' + Math.round(lastPrice);
+}
+// Ukuran posisi = rugi maksimal dibagi jarak (persen) dari harga beli ke batas keluar.
+function posSize(cap, risk, entry, exit) {
+  if (![cap, risk, entry, exit].every((x) => Number.isFinite(x) && x > 0) || risk > 100) return null;
+  if (exit >= entry) return { err: 'Harga batas keluar harus lebih rendah dari harga beli.' };
+  const loss = cap * risk / 100, dist = 1 - exit / entry, raw = loss / dist, pos = Math.min(raw, cap);
+  return { dist, pos, capped: raw > cap, loss: pos * dist, share: pos / cap };
+}
+function renderCalc() {
+  const [c, k, i, o] = ['cCap', 'cRisk', 'cIn', 'cOut'].map((x) => $(x).value === '' ? NaN : +$(x).value), r = posSize(c, k, i, o), box = $('cRes');
+  if (!r) { box.textContent = 'Isi keempat kolom untuk melihat ukuran posisi.'; return; }
+  if (r.err) { box.textContent = r.err; return; }
+  const b = el('b', 'Posisi ' + nf0.format(r.pos)); b.style.color = 'var(--ink)';
+  box.replaceChildren(b, ` (${nf2.format(r.share * 100)}% modal). Kalau keluar di batas itu, rugi sekitar ${nf0.format(r.loss)}, belum termasuk biaya.`
+    + (r.capped ? ' Dibatasi sebesar modal, tanpa leverage.' : '') + ' Harga bisa melompati batas saat pasar bergerak cepat.');
+}
+
+let retryT = 0;
+function showMsg(t) { $('msg').textContent = t; $('msg').hidden = !t; }
+
+async function load(next) {
+  iv = next; const g = ++gen;
+  clearTimeout(retryT); closeWs(); setStatus('Memuat…', false);
+  for (const b of $('ivs').children) {
+    b.setAttribute('aria-pressed', String(b.dataset.iv === iv));
+    if (b.dataset.iv === iv) $('ivs').scrollLeft = b.offsetLeft - $('ivs').offsetLeft - ($('ivs').clientWidth - b.offsetWidth) / 2;
+  }
+  busy = true; cv.classList.add('busy');
+  try {
+    const d = await klines(iv);
+    if (g !== gen) return;
+    if (!d.length) throw new Error('data kosong');
+    data = d; shown = iv; exhausted = d.length < PAGE; hover = null;
+    busy = false; olderBusy = false; cv.classList.remove('busy'); showMsg('');
+    $('note').textContent = isDaily()
+      ? 'Tanggal mengikuti UTC, candle tutup pukul 07.00 WIB.' : 'Waktu ditampilkan dalam WIB.';
+    resetView(); changed(); connect(g);
+  } catch (e) {
+    if (g !== gen) return;
+    setStatus('Terputus', false);
+    showMsg('Data Binance tidak bisa diambil. Periksa koneksi internet, atau alamatnya mungkin diblokir oleh jaringan Anda. Mencoba lagi otomatis…');
+    retryT = setTimeout(() => { if (g === gen) load(iv); }, 6000);
+  }
+}
+
+async function loadOlder() {
+  if (olderBusy || exhausted || busy || !data.length) return;
+  olderBusy = true; const g = gen;
+  try {
+    const d = await klines(shown, `&endTime=${data[0].t - 1}`);
+    if (g !== gen) return;
+    if (d.length < PAGE) exhausted = true;
+    if (d.length) { data = d.concat(data); view.end += d.length; if (hover) hover.i += d.length; }
+    olderBusy = false; changed();
+  } catch (e) {
+    if (g === gen) setTimeout(() => { if (g === gen) { olderBusy = false; draw(); } }, 4000);
+  }
+}
+
+/* ---------- streaming ---------- */
+let ws = null, wsTimer = 0, backoff = 1000, lastMsg = 0;
+function setStatus(t, live) { $('status').textContent = t; $('status').classList.toggle('live', live); }
+function closeWs() { clearTimeout(wsTimer); if (ws) { const w = ws; ws = null; w.onopen = w.onmessage = w.onclose = w.onerror = null; w.close(); } }
+
+function connect(g) {
+  closeWs();
+  const w = ws = new WebSocket(`${WSS}btcusdt@kline_${shown}/btcusdt@ticker`);
+  let synced = false; lastMsg = performance.now();
+  w.onopen = async () => {
+    try { // isi celah sejak candle terakhir sebelum menerima pembaruan langsung
+      for (;;) {
+        const d = await klines(shown, `&startTime=${data[data.length - 1].t}`);
+        if (g !== gen || w !== ws) return;
+        d.forEach(merge);
+        if (d.length < PAGE) break;
+      }
+      synced = true; backoff = 1000; setStatus('Langsung', true); changed();
+    } catch (e) { if (w === ws) w.close(); }
+  };
+  w.onmessage = (e) => {
+    if (g !== gen || w !== ws) return;
+    lastMsg = performance.now();
+    const m = JSON.parse(e.data).data;
+    if (weekEnd && m.E > weekEnd + 3000) loadRegime(); // minggu baru: hitung ulang tren
+    if (m.e === '24hrTicker') setTicker(+m.c, +m.P, +m.h, +m.l);
+    else if (m.e === 'kline' && synced && m.k.i === shown) {
+      const k = m.k; merge({ t: k.t, T: k.T, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v }); changed();
+    }
+  };
+  w.onclose = () => {
+    if (w !== ws) return;
+    ws = null; setStatus('Terputus, menyambung ulang…', false);
+    wsTimer = setTimeout(() => { if (g === gen) connect(g); }, backoff); backoff = Math.min(backoff * 2, 30000);
+  };
+}
+// Soket yang diam terlalu lama dianggap putus (misalnya setelah laptop sleep).
+setInterval(() => { if (ws && performance.now() - lastMsg > 30000) ws.close(); }, 5000);
+
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (!hiddenAt || Date.now() - hiddenAt < 3000) return;
+  if (data.length && !busy) { backoff = 1000; setStatus('Menyambung…', false); connect(gen); }
+  if (!weekly) loadRegime();
+});
+
+function setTicker(c, p, h, l) {
+  lastPrice = c; renderPlan();
+  $('price').textContent = nf2.format(c);
+  $('chg').textContent = pct(p); $('chg').className = cls(p);
+  $('hl').textContent = `Tertinggi ${nf0.format(h)} · Terendah ${nf0.format(l)}`;
+  document.title = `${nf0.format(c)} · BTC/USDT`;
+}
+
+/* ---------- gambar ---------- */
+const AX = 78, TH = 26, GAP = 14;
+const plotW = () => Math.max(50, W - AX);
+const start = () => view.end - view.n;
+const bw = () => plotW() / view.n;
+const xOf = (i) => (i - start() + 0.5) * bw();
+const css = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+function clampView() {
+  const maxN = exhausted ? Math.max(40, data.length * 1.1) : 4000;
+  view.n = Math.min(Math.max(view.n, 15), Math.min(4000, maxN));
+  view.end = Math.min(Math.max(view.end, Math.min(10, data.length)), data.length + view.n * 0.5);
+}
+
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+
+function niceStep(range, count) {
+  const raw = range / count, m = 10 ** Math.floor(Math.log10(raw)), f = raw / m;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * m;
+}
+
+function timeTicks(a, b) {
+  // Batas waktu yang lebih besar (tahun, bulan, hari) didahulukan saat ruang sempit.
+  const cand = [];
+  for (let i = Math.max(a, 1); i <= b; i++) {
+    const d = local(data[i].t), p = local(data[i - 1].t);
+    let w, s;
+    if (d.getUTCFullYear() !== p.getUTCFullYear()) { w = 9; s = String(d.getUTCFullYear()); }
+    else if (d.getUTCMonth() !== p.getUTCMonth()) { w = d.getUTCMonth() % 6 === 0 ? 8.5 : d.getUTCMonth() % 3 === 0 ? 8 : 7; s = BULAN[d.getUTCMonth()]; }
+    else if (d.getUTCDate() !== p.getUTCDate()) { const q = d.getUTCDate(); w = q === 15 ? 6.5 : q % 5 === 0 && q < 30 ? 6 : 5; s = `${q} ${BULAN[d.getUTCMonth()]}`; }
+    else {
+      const h = d.getUTCHours(), m = d.getUTCMinutes();
+      w = m === 0 ? (h % 12 === 0 ? 4.5 : h % 6 === 0 ? 4 : h % 3 === 0 ? 3.5 : 3) : m % 30 === 0 ? 2 : m % 15 === 0 ? 1.5 : m % 5 === 0 ? 1 : 0;
+      s = `${p2(h)}.${p2(m)}`;
+    }
+    cand.push({ x: xOf(i), w, s });
+  }
+  cand.sort((p, q) => q.w - p.w || p.x - q.x);
+  const out = [];
+  for (const c of cand) {
+    if (c.x < 22 || c.x > plotW() - 22) continue;
+    if (out.every((o) => Math.abs(o.x - c.x) > 72)) out.push(c);
+    if (out.length > 40) break;
+  }
+  return out;
+}
+
+function paint() {
+  if (!W || !H) return;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const C = { s: css('--surface'), ink: css('--ink'), ink2: css('--ink-2'), grid: css('--grid'), axis: css('--axis'), up: css('--up'), down: css('--down'), ma: css('--ma50') };
+  ctx.fillStyle = C.s; ctx.fillRect(0, 0, W, H);
+  if (!data.length) return;
+  clampView();
+
+  const pw = plotW(), w = bw(), bottom = H - TH;
+  const volH = Math.round(bottom * 0.18), pTop = 8, pBot = bottom - volH - GAP, vTop = pBot + GAP;
+  const a = Math.max(0, Math.floor(start())), b = Math.min(data.length - 1, Math.ceil(view.end) - 1);
+  if (start() < 150) loadOlder();
+
+  let lo = Infinity, hi = -Infinity, vMax = 0;
+  for (let i = a; i <= b; i++) { const k = data[i]; if (k.l < lo) lo = k.l; if (k.h > hi) hi = k.h; if (k.v > vMax) vMax = k.v; }
+  if (!(hi > lo)) { hi = lo * 1.001; lo *= 0.999; }
+  const f = logScale ? Math.log : (v) => v, inv = logScale ? Math.exp : (v) => v;
+  const pad = (f(hi) - f(lo)) * 0.06, A = f(lo) - pad, B = f(hi) + pad;
+  const y = (v) => pBot - ((f(v) - A) / (B - A)) * (pBot - pTop);
+  const yInv = (py) => inv(A + ((pBot - py) / (pBot - pTop)) * (B - A));
+  const vy = (v) => bottom - (vMax ? v / vMax : 0) * (volH - 4);
+
+  ctx.font = '12px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.textBaseline = 'middle'; ctx.lineWidth = 1;
+
+  // latar bull/bear
+  const regLabels = [];
+  if (showReg) for (let r = 0; r < regime.length; r++) {
+    const endI = r + 1 < regime.length ? indexAt(regime[r + 1].t) : data.length;
+    if (regime[r + 1] && regime[r + 1].t <= data[0].t) continue;
+    const x0 = Math.max(0, (indexAt(regime[r].t) - start()) * w), x1 = Math.min(pw, (endI - start()) * w);
+    if (x1 <= x0) continue;
+    ctx.globalAlpha = 0.13; ctx.fillStyle = regime[r].bull ? C.up : C.down;
+    ctx.fillRect(x0, 0, x1 - x0, pBot + GAP / 2); ctx.globalAlpha = 1;
+    if (x1 - x0 > 48) regLabels.push([(x0 + x1) / 2, regime[r].bull ? 'Bull' : 'Bear']);
+  }
+
+  // grid + sumbu harga
+  const ticks = [], lowV = inv(A), highV = inv(B);
+  if (logScale && highV / lowV > 3) {
+    for (let e = Math.floor(Math.log10(lowV)); e <= Math.log10(highV); e++) for (const m of [1, 2, 5]) ticks.push(m * 10 ** e);
+  } else {
+    const st = niceStep(highV - lowV, Math.max(3, (pBot - pTop) / 56));
+    for (let v = Math.max(0, Math.ceil(lowV / st) * st); v <= highV; v += st) ticks.push(v);
+  }
+  const lastC = data[data.length - 1].c, lastY = y(lastC), lastIn = lastY >= pTop && lastY <= pBot;
+  const axisNum = (v) => (highV - lowV < 20 ? nf2 : nf0).format(v);
+  ctx.textAlign = 'left';
+  for (const v of ticks) {
+    if (v < lowV || v > highV) continue;
+    const yy = Math.round(y(v)) + 0.5;
+    ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(pw, yy); ctx.stroke();
+    if (lastIn && Math.abs(yy - lastY) < 20) continue;
+    ctx.fillStyle = C.ink2; ctx.fillText(axisNum(v), pw + 8, yy);
+  }
+
+  // sumbu waktu
+  ctx.textAlign = 'center'; ctx.fillStyle = C.ink2;
+  for (const [x, s] of regLabels) ctx.fillText(s, x, pBot - 2);
+  for (const t of timeTicks(a, b)) ctx.fillText(t.s, t.x, bottom + TH / 2);
+
+  // volume
+  ctx.textAlign = 'left';
+  ctx.strokeStyle = C.axis; ctx.beginPath(); ctx.moveTo(0, bottom + 0.5); ctx.lineTo(pw, bottom + 0.5); ctx.stroke();
+  ctx.fillText('Vol ' + nfC.format(vMax), pw + 8, vTop + 6);
+
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, bottom); ctx.clip();
+  const body = w >= 4 ? Math.max(1, Math.floor(w - 2)) : Math.max(0.6, w * 0.8);
+  const hollow = body >= 5;
+  ctx.globalAlpha = 0.45;
+  for (let i = a; i <= b; i++) {
+    const k = data[i], yy = vy(k.v);
+    ctx.fillStyle = k.c >= k.o ? C.up : C.down;
+    ctx.fillRect(xOf(i) - body / 2, yy, body, bottom - yy);
+  }
+  ctx.globalAlpha = 1;
+
+  // candle: naik berongga, turun terisi, supaya tidak bergantung pada warna saja
+  for (let i = a; i <= b; i++) {
+    const k = data[i], up = k.c >= k.o, col = up ? C.up : C.down;
+    const x = w >= 4 ? Math.round(xOf(i)) + 0.5 : xOf(i);
+    const top = Math.round(y(Math.max(k.o, k.c))), bot = Math.round(y(Math.min(k.o, k.c)));
+    ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = w >= 4 ? 1 : Math.max(0.6, Math.min(1, w));
+    ctx.beginPath(); ctx.moveTo(x, y(k.h)); ctx.lineTo(x, y(k.l)); ctx.stroke();
+    if (w < 2) continue;
+    const bh = Math.max(1, bot - top), left = Math.round(x - body / 2);
+    if (up && hollow && bh > 3) {
+      ctx.fillStyle = C.s; ctx.fillRect(left, top, body, bh);
+      ctx.lineWidth = 1.5; ctx.strokeRect(left + 0.75, top + 0.75, body - 1.5, bh - 1.5);
+    } else ctx.fillRect(left, top, body, bh);
+  }
+
+  if (showMa) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, pw, pBot + GAP / 2); ctx.clip();
+    for (const [arr, col, dash] of [[ma200, C.ink2, [6, 4]], [ma50, C.ma, []]]) {
+      ctx.strokeStyle = col; ctx.setLineDash(dash); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+      let on = false;
+      for (let i = a; i <= b; i++) { if (arr[i] == null) continue; const px = xOf(i), py = y(arr[i]); on ? ctx.lineTo(px, py) : ctx.moveTo(px, py); on = true; }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.setLineDash([]); ctx.lineWidth = 1;
+  if (lastIn) { ctx.strokeStyle = C.ink2; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(0, Math.round(lastY) + 0.5); ctx.lineTo(pw, Math.round(lastY) + 0.5); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+
+  const tag = (yy, text, bg, fg) => { ctx.fillStyle = bg; ctx.fillRect(pw + 1, yy - 10, AX - 1, 20); ctx.fillStyle = fg; ctx.textAlign = 'left'; ctx.fillText(text, pw + 8, yy + 0.5); };
+  if (lastIn) tag(lastY, nf2.format(lastC), C.ink, C.s);
+
+  // crosshair
+  if (hover && hover.i >= 0 && hover.i < data.length) {
+    const x = Math.round(xOf(hover.i)) + 0.5;
+    ctx.strokeStyle = C.ink2; ctx.setLineDash([4, 4]);
+    if (x >= 0 && x <= pw) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, bottom); ctx.stroke(); }
+    if (hover.y != null && hover.y >= pTop && hover.y <= pBot) {
+      ctx.beginPath(); ctx.moveTo(0, hover.y); ctx.lineTo(pw, hover.y); ctx.stroke(); ctx.setLineDash([]);
+      tag(hover.y, nf2.format(yInv(hover.y)), C.ink2, C.s);
+    }
+    ctx.setLineDash([]);
+    const s = fmtTime(data[hover.i].t), tw = ctx.measureText(s).width + 16, tx = Math.min(Math.max(x - tw / 2, 0), pw - tw);
+    ctx.fillStyle = C.ink2; ctx.fillRect(tx, bottom + 2, tw, TH - 5);
+    ctx.fillStyle = C.s; ctx.textAlign = 'left'; ctx.fillText(s, tx + 8, bottom + TH / 2);
+  }
+  $('latest').hidden = view.end >= data.length - 1;
+  readout();
+}
+
+function readout() {
+  const i = hover && data[hover.i] ? hover.i : data.length - 1, k = data[i];
+  const prev = data[i - 1], ref = prev ? prev.c : k.o, ch = (k.c / ref - 1) * 100;
+  const box = $('readout'), out = [];
+  const add = (label, val, c) => { const s = el('span', label + ' ', 'muted'); s.append(Object.assign(el('b', val), { className: c || '' })); if (!c) s.lastChild.style.color = 'var(--ink)'; out.push(s); };
+  out.push(el('b', fmtTime(k.t)));
+  add('O', nf2.format(k.o)); add('H', nf2.format(k.h)); add('L', nf2.format(k.l)); add('C', nf2.format(k.c));
+  add('Perubahan', pct(ch), cls(ch)); add('Volume', nf0.format(k.v) + ' BTC');
+  if (showReg) {
+    const r = regimeAt(k.t);
+    add('Tren 50 minggu', r ? (r.bull ? '▲ Bull' : '▼ Bear') : 'belum ada', r ? (r.bull ? 'up' : 'down') : '');
+  }
+  if (showMa) for (const [n, arr, c] of [['MA 50 ' + satuan(), ma50, 'key'], ['MA 200 ' + satuan(), ma200, 'key dash']]) {
+    const s = el('span', null, 'muted'); s.append(el('i', null, c), n + ' ', Object.assign(el('b', arr[i] == null ? 'belum ada' : nf2.format(arr[i])))); s.lastChild.style.color = 'var(--ink)'; out.push(s);
+  }
+  box.replaceChildren(...out);
+}
+
+function renderTable() {
+  if (!showTable) return;
+  const rows = [];
+  for (let i = data.length - 1; i >= Math.max(0, data.length - 100); i--) {
+    const k = data[i], r = data[i - 1] ? data[i - 1].c : k.o, ch = (k.c / r - 1) * 100, tr = el('tr');
+    tr.append(el('td', fmtTime(k.t) + (i === data.length - 1 ? ' (berjalan)' : '')), ...[k.o, k.h, k.l, k.c].map((v) => el('td', nf2.format(v))), el('td', pct(ch), cls(ch)), el('td', nf2.format(k.v)));
+    rows.push(tr);
+  }
+  $('tb').replaceChildren(...rows);
+}
+
+/* ---------- interaksi ---------- */
+function zoom(factor, px) {
+  const at = start() + px / bw(), n0 = view.n;
+  view.n = n0 * factor; clampView();
+  view.end = at + (view.n - px / (plotW() / view.n)); draw();
+}
+const pts = new Map(); let pinch = 0;
+const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function setHover(p) {
+  if (!data.length) return;
+  hover = p.x > plotW() ? null : { i: Math.min(data.length - 1, Math.max(0, Math.floor(start() + p.x / bw()))), y: p.y };
+  draw();
+}
+let tap = null; // titik awal sentuhan, untuk membedakan ketuk dan geser
+cv.addEventListener('pointerdown', (e) => {
+  cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); pinch = 0;
+  tap = e.pointerType === 'touch' && pts.size === 1 ? pos(e) : null;
+});
+cv.addEventListener('pointermove', (e) => {
+  const p = pos(e), old = pts.get(e.pointerId), touch = e.pointerType === 'touch';
+  if (tap) { if (Math.hypot(p.x - tap.x, p.y - tap.y) < 8) return; tap = null; hover = null; }
+  if (old) {
+    pts.set(e.pointerId, p);
+    if (pts.size === 2) {
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch && d > 10) zoom(pinch / d, (a.x + b.x) / 2);
+      pinch = d;
+    } else { view.end -= (p.x - old.x) / bw(); cv.style.cursor = 'grabbing'; }
+  }
+  if (touch) draw(); else setHover(p);
+});
+const up = (e) => { tap = null; pts.delete(e.pointerId); pinch = 0; cv.style.cursor = ''; };
+cv.addEventListener('pointerup', (e) => { if (tap) { setHover(tap); tap = null; } up(e); }); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !pts.size) { hover = null; draw(); } });
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { view.end += e.deltaX / bw(); draw(); }
+  else zoom(Math.exp(Math.max(-100, Math.min(100, e.deltaY)) * 0.0018), Math.min(pos(e).x, plotW()));
+}, { passive: false });
+cv.addEventListener('keydown', (e) => {
+  if (!data.length) return;
+  const k = e.key;
+  if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const i = Math.min(data.length - 1, Math.max(0, (hover ? hover.i : data.length) + (k === 'ArrowLeft' ? -1 : 1)));
+    hover = { i, y: null };
+    if (i < start() + 1) view.end = i - 1 + view.n; else if (i > view.end - 2) view.end = i + 2;
+    draw();
+  } else if (k === '+' || k === '=') zoom(0.8, plotW() / 2);
+  else if (k === '-') zoom(1.25, plotW() / 2);
+  else if (k === 'End') toLatest();
+  else if (k === 'Escape') { hover = null; draw(); }
+  else return;
+  e.preventDefault();
+});
+function toLatest() { view.end = data.length + Math.max(2, view.n * 0.04); draw(); }
+$('latest').onclick = toLatest;
+// Zoom lewat tombol berpatokan pada sisi kanan, supaya candle terbaru tetap terlihat.
+$('bIn').onclick = () => { if (data.length) zoom(0.7, plotW()); };
+$('bOut').onclick = () => { if (data.length) zoom(1.4, plotW()); };
+const toggle = (b, v) => b.setAttribute('aria-pressed', String(v));
+$('bMa').onclick = () => { showMa = !showMa; toggle($('bMa'), showMa); draw(); };
+$('bReg').onclick = () => { showReg = !showReg; toggle($('bReg'), showReg); $('regNote').hidden = !showReg; draw(); };
+$('bLog').onclick = ()=> { logScale = !logScale; toggle($('bLog'), logScale); draw(); };
+let showPlan = true;
+$('bPlan').onclick = () => { showPlan = !showPlan; toggle($('bPlan'), showPlan); $('plan').hidden = !showPlan; };
+for (const x of ['cCap', 'cRisk', 'cIn', 'cOut']) $(x).addEventListener('input', renderCalc);
+renderCalc();
+$('bTable').onclick = () => { showTable = !showTable; toggle($('bTable'), showTable); $('tableBox').hidden = !showTable; renderTable(); };
+// Warna bar status iPhone mengikuti tema yang dipilih.
+function warnaBar() { const c = css('--page'); for (const m of document.querySelectorAll('meta[name="theme-color"]')) { m.removeAttribute('media'); m.content = c; } }
+if (['light', 'dark'].includes(ingat.get('tema'))) { document.documentElement.dataset.theme = ingat.get('tema'); warnaBar(); }
+$('bTheme').onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark'; ingat.set('tema', r.dataset.theme); warnaBar(); draw();
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+
+for (const [v, label] of IVS) { const b = el('button', label); b.dataset.iv = v; b.onclick = () => { ingat.set('iv', v); load(v); }; $('ivs').append(b); }
+new ResizeObserver(() => {
+  const r = $('wrap').getBoundingClientRect(), dpr = window.devicePixelRatio || 1, first = !W, oldW = plotW();
+  W = r.width; H = r.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  if (!first) { const off = view.end - data.length; view.n *= plotW() / oldW; view.end = data.length + off; }
+  draw();
+}).observe($('wrap'));
+load(iv); loadRegime();
+</script>
+</body>
+</html>
